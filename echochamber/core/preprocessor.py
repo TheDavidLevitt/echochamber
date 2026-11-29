@@ -508,12 +508,14 @@ def create_summarizer_from_provider(provider) -> Callable[[str], str]:
     from ..providers import Message
 
     def summarize(text: str) -> str:
+        from ..spend import spend_note
         messages = [Message(role="user", content=text)]
-        response = provider.complete(
-            messages=messages,
-            max_tokens=2000,
-            temperature=0.3,
-        )
+        with spend_note("preprocess.summary"):
+            response = provider.complete(
+                messages=messages,
+                max_tokens=2000,
+                temperature=0.3,
+            )
         return response.content
 
     return summarize

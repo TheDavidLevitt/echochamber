@@ -30,6 +30,8 @@ class LMStudioProvider(OpenAICompatProvider):
     sentinel-tag parsing if a tool-enabled request fails.
     """
 
+    paid = False  # runs on this machine: no spending cap, no ledger line
+
     def __init__(
         self,
         model: str = "local-model",

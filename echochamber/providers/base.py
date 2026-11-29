@@ -1,5 +1,6 @@
 """Base LLM Provider interface."""
 
+import functools
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -46,12 +47,38 @@ class LLMResponse:
     latency_ms: Optional[float] = None
 
 
+def _spend_gated(fn):
+    """Route a provider's complete() through the spending gate (echochamber.spend)."""
+    @functools.wraps(fn)
+    def complete(self, *args, **kwargs):
+        from ..spend import guarded_call  # late import: spend imports core, which imports providers
+        return guarded_call(self, fn, args, kwargs)
+    complete._spend_gated = True
+    return complete
+
+
 class LLMProvider(ABC):
-    """Abstract base class for LLM providers."""
+    """Abstract base class for LLM providers.
+
+    Every subclass's complete() is wrapped automatically (see
+    __init_subclass__), so every model call is priced and checked against the
+    daily spending cap before it is sent. A provider that costs nothing (a
+    local model) sets ``paid = False``.
+    """
 
     # Whether complete() honors the tools/tool_choice arguments. Providers
     # that leave this False are driven via the [SEARCH:]/sentinel fallback.
     supports_tools: bool = False
+
+    # Whether calls cost money. Paid calls are priced, capped and recorded.
+    paid: bool = True
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        fn = cls.__dict__.get("complete")
+        if fn is not None and not getattr(fn, "_spend_gated", False) \
+                and not getattr(fn, "__isabstractmethod__", False):
+            cls.complete = _spend_gated(fn)
 
     @abstractmethod
     def complete(

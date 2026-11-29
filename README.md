@@ -109,6 +109,29 @@ uv run python -m echochamber.evals \
 
 Outputs a JSON report (win/loss/draw per matchup, score, actual cost) and optionally appends an AgentStable finding (`{kind, lab, model, headline, why, priceIn, priceOut}`) that a procurement agent can ingest — closing the loop: AgentStable recommends models for debates, and debates feed evidence back to AgentStable. Evals are noisy at small N; use 3+ topics and expect ~0.5 for equal models.
 
+### Daily spending cap
+
+Every paid model call is priced before it is sent and refused once it could
+take the day's spend past a dollar cap ($1 a day unless you set one). Local
+LM Studio models are never capped. A model missing from
+`echochamber/data/pricing.json` is refused rather than treated as free, and if
+the cap setting, the ledger or the stop flag cannot be read, paid calls are
+refused too. A debate that hits the cap stops cleanly, like a token-budget stop.
+
+```bash
+export ECHOCHAMBER_DAILY_CAP_USD=1          # dollars per day
+export ECHOCHAMBER_SPEND_LEDGER=local       # or firestore (the default on Cloud Run)
+export ECHOCHAMBER_LEDGER_PROJECT=my-proj   # firestore: project (default $GOOGLE_CLOUD_PROJECT)
+export ECHOCHAMBER_TZ=Europe/Berlin         # day boundary, if the ledger has none
+export ECHOCHAMBER_STOP_URL=https://...     # optional stop page (its /flag); required on Cloud Run
+```
+
+The local ledger is a small JSON file in `~/.local/state/echochamber/`. The
+Firestore ledger writes one `spend/<id>` line per call and adds its dollars to
+`days/<day>.trial` and `days/<day>.trial_plugins.echochamber`, which is also
+where the cap reads the day's total back, so a restarted container still
+knows what was spent. All of it lives in `echochamber/spend.py`.
+
 ### AgentStable model recommendations
 
 If you run an AgentStable deployment, point EchoChamber at it:
