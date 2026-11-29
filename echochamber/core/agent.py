@@ -5,6 +5,7 @@ from typing import Optional
 from enum import Enum
 
 from ..providers import LLMProvider, Message, LLMResponse, ToolDef
+from ..spend import spend_note
 
 
 class Role(Enum):
@@ -62,15 +63,16 @@ class Agent:
         if additional_context:
             system = f"{additional_context}\n\n{system}"
 
-        response = self.provider.complete(
-            messages=conversation,
-            system_prompt=system,
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
-            tools=tools,
-            tool_choice=tool_choice,
-            on_delta=on_delta,
-        )
+        with spend_note(f"debate.{self.role.value}"):
+            response = self.provider.complete(
+                messages=conversation,
+                system_prompt=system,
+                temperature=self.temperature,
+                max_tokens=self.max_tokens,
+                tools=tools,
+                tool_choice=tool_choice,
+                on_delta=on_delta,
+            )
 
         if self.meter:
             self.meter.record(

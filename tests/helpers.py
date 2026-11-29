@@ -11,6 +11,8 @@ class FakeProvider(LLMProvider):
     .calls for assertions.
     """
 
+    paid = False  # a test double costs nothing; tests/test_spend.py covers the paid path
+
     def __init__(self, responses, model="fake-model", supports_tools=False):
         self.model = model
         self.supports_tools = supports_tools
